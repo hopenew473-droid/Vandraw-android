@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>ارسم بالتتبع</title>
+<title>VSZ Draw</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#111;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;overflow:hidden;touch-action:none}
@@ -14,15 +14,24 @@ html,body{margin:0;height:100%;background:#111;color:#fff;font-family:system-ui,
 #start{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;padding:24px;text-align:center;background:#111;z-index:5}
 #start h1{margin:0;font-size:28px}
 #start p{margin:0;max-width:340px;line-height:1.7;color:#bbb}
-button,label.btn{background:#2a2a2e;color:#fff;border:1px solid #444;border-radius:12px;padding:12px 16px;font-size:15px;cursor:pointer}
-button.main,label.main{background:#ff2d55;border-color:#ff2d55;font-weight:600}
+button,label.btn{background:#2a2a2e;color:#fff;border:1px solid #444;border-radius:12px;padding:10px 12px;font-size:14px;cursor:pointer;white-space:nowrap}
+button.main,label.main{background:#ff2d55;border-color:#ff2d55;font-weight:600;font-size:16px;padding:12px 18px}
 button.on{background:#0a84ff;border-color:#0a84ff}
-#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(0,0,0,.72);backdrop-filter:blur(8px);display:none;flex-direction:column;gap:10px;z-index:4}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.row.s{justify-content:space-between}
-.sl{display:flex;align-items:center;gap:8px;flex:1;min-width:140px;font-size:13px}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(0,0,0,.76);backdrop-filter:blur(8px);display:none;flex-direction:column;gap:8px;z-index:4}
+.row{display:flex;gap:8px;align-items:center}
+.scroll{overflow-x:auto;padding-bottom:2px}
+.scroll::-webkit-scrollbar{display:none}
+.sl{display:flex;align-items:center;gap:8px;flex:1;min-width:130px;font-size:13px}
 .sl input{flex:1}
+.panel{display:none;flex-direction:column;gap:8px;padding:8px;background:rgba(255,255,255,.07);border-radius:12px}
+.panel.show{display:flex}
+#favs{display:flex;gap:8px;overflow-x:auto}
+.fav{position:relative;flex:0 0 auto}
+.fav img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid #555;display:block}
+.fav b{position:absolute;top:-6px;left:-6px;background:#c33;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;font-size:14px}
+#empty{color:#aaa;font-size:13px}
 #msg{position:fixed;top:12px;left:12px;right:12px;background:rgba(200,40,40,.92);padding:10px 14px;border-radius:10px;font-size:14px;display:none;z-index:6}
+#show{position:fixed;top:12px;left:12px;z-index:5;display:none;opacity:.7;padding:8px 12px}
 input[type=file]{display:none}
 </style>
 </head>
@@ -30,25 +39,46 @@ input[type=file]{display:none}
 <video id="video" playsinline muted autoplay></video>
 <div id="stage"><canvas id="ov"></canvas><div id="hit"></div></div>
 <div id="msg"></div>
+<button id="show">👁 إظهار الأدوات</button>
 
 <div id="start">
-  <h1>✏️ ارسم بالتتبع</h1>
+  <h1>✏️ VSZ Draw</h1>
   <p>اختر أي صورة، ثم ثبّت الهاتف فوق ورقة بيضاء وتتبّع الخطوط التي تظهر على الشاشة بقلمك.</p>
   <label class="btn main">اختيار صورة<input id="file" type="file" accept="image/*"></label>
+  <button id="startFav">⭐ صوري المفضلة</button>
   <p id="hint" style="font-size:13px"></p>
 </div>
 
 <div id="bar">
+  <div class="panel" id="pFav">
+    <div id="favs"></div>
+  </div>
+  <div class="panel" id="pQ">
+    <label class="sl">تفاصيل الخطوط <input id="th" type="range" min="1" max="100" value="50"></label>
+    <label class="sl">سمك الخط <input id="thick" type="range" min="1" max="4" value="1" step="1"></label>
+  </div>
+  <div class="panel" id="pCrop">
+    <label class="sl">اقتصاص من اليسار <input class="cr" id="cl" type="range" min="0" max="45" value="0"></label>
+    <label class="sl">اقتصاص من اليمين <input class="cr" id="cr" type="range" min="0" max="45" value="0"></label>
+    <label class="sl">اقتصاص من الأعلى <input class="cr" id="ct" type="range" min="0" max="45" value="0"></label>
+    <label class="sl">اقتصاص من الأسفل <input class="cr" id="cb" type="range" min="0" max="45" value="0"></label>
+  </div>
   <div class="row">
     <label class="sl">الشفافية <input id="op" type="range" min="10" max="100" value="80"></label>
-    <label class="sl">تفاصيل الخطوط <input id="th" type="range" min="5" max="120" value="40"></label>
   </div>
-  <div class="row s">
-    <button id="mode">خطوط / صورة</button>
-    <button id="col">اللون</button>
-    <button id="torch">💡 فلاش</button>
+  <div class="row scroll">
     <button id="lock">🔓 قفل</button>
+    <button id="mode">خطوط / صورة</button>
+    <button id="col">🎨 اللون</button>
+    <button id="flip">↔ تقليب</button>
+    <button id="grid">▦ شبكة</button>
+    <button id="bQ">⚙ جودة</button>
+    <button id="bCrop">✂ اقتصاص</button>
+    <button id="torch">💡 فلاش</button>
+    <button id="save">⭐ حفظ</button>
+    <button id="bFav">📚 المفضلة</button>
     <label class="btn">🖼 تغيير<input id="file2" type="file" accept="image/*"></label>
+    <button id="hide">🙈 إخفاء</button>
   </div>
 </div>
 
@@ -57,14 +87,15 @@ input[type=file]{display:none}
 const $=id=>document.getElementById(id);
 const video=$('video'),ov=$('ov'),hit=$('hit'),bar=$('bar'),start=$('start'),msg=$('msg');
 const octx=ov.getContext('2d',{willReadFrequently:true});
-let srcImg=null,mode='lines',colIdx=0,locked=false,track=null,torchOn=false;
+let srcImg=null,mode='lines',colIdx=0,locked=false,track=null,torchOn=false,flipped=false,gridN=0;
 const cols=[[255,45,85],[10,132,255],[0,0,0],[255,159,10],[48,209,88]];
+const gridSteps=[0,3,4,6];
 const st={x:0,y:0,s:1,r:0};
 
-function toast(t){msg.textContent=t;msg.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>msg.style.display='none',5000)}
+function toast(t){msg.textContent=t;msg.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>msg.style.display='none',4000)}
 function apply(){ov.style.transform=`translate(-50%,-50%) translate(${st.x}px,${st.y}px) rotate(${st.r}rad) scale(${st.s})`}
 
-// ---- camera ----
+// ---------- camera ----------
 async function openCamera(){
   if(video.srcObject)return true;
   try{
@@ -73,72 +104,174 @@ async function openCamera(){
     const caps=track.getCapabilities?track.getCapabilities():{};
     $('torch').style.display=caps.torch?'':'none';
     return true;
-  }catch(e){
-    toast('تعذّر فتح الكاميرا. افتح الصفحة عبر رابط https وامنح إذن الكاميرا.');
-    return false;
-  }
+  }catch(e){toast('تعذّر فتح الكاميرا. تأكد من منح إذن الكاميرا للتطبيق.');return false}
 }
-if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)
-  $('hint').textContent='⚠️ هذا المتصفح/السياق لا يدعم الكاميرا. استضف الملف على رابط https.';
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)$('hint').textContent='⚠️ الكاميرا غير مدعومة هنا.';
 
-// ---- image → outline ----
-function render(){
-  if(!srcImg)return;
-  const maxD=900,k=Math.min(1,maxD/Math.max(srcImg.width,srcImg.height));
-  const w=Math.round(srcImg.width*k),h=Math.round(srcImg.height*k);
-  ov.width=w;ov.height=h;
-  // display size: fit ~80% of screen
-  const fit=Math.min(innerWidth*.8/w,innerHeight*.6/h);
-  ov.style.width=w*fit+'px';ov.style.height=h*fit+'px';
-  if(mode==='img'){octx.clearRect(0,0,w,h);octx.drawImage(srcImg,0,0,w,h);return}
-  octx.fillStyle='#fff';octx.fillRect(0,0,w,h);octx.drawImage(srcImg,0,0,w,h);
-  const d=octx.getImageData(0,0,w,h),p=d.data;
-  const g=new Float32Array(w*h);
-  for(let i=0;i<w*h;i++){const a=p[i*4+3]/255;g[i]=(0.299*p[i*4]+0.587*p[i*4+1]+0.114*p[i*4+2])*a+255*(1-a)}
-  // blur 3x3
-  const b=new Float32Array(w*h);
-  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;
-    b[i]=(g[i-w-1]+2*g[i-w]+g[i-w+1]+2*g[i-1]+4*g[i]+2*g[i+1]+g[i+w-1]+2*g[i+w]+g[i+w+1])/16}
-  const t=+$('th').value,c=cols[colIdx];
-  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;
+// ---------- Canny edge detection ----------
+function canny(gray,w,h,high,low){
+  const n=w*h;
+  // auto-contrast (2%..98%)
+  const hist=new Uint32Array(256);
+  for(let i=0;i<n;i++)hist[gray[i]|0]++;
+  let c=0,lo=0,hi=255;
+  for(let i=0;i<256;i++){c+=hist[i];if(c>=n*.02){lo=i;break}}
+  c=0;for(let i=255;i>=0;i--){c+=hist[i];if(c>=n*.02){hi=i;break}}
+  const sc=hi>lo+10?255/(hi-lo):1;
+  const g=new Float32Array(n);
+  for(let i=0;i<n;i++)g[i]=Math.max(0,Math.min(255,(gray[i]-lo)*sc));
+  // gaussian 5x5 (separable)
+  const k=[1,4,6,4,1],t=new Float32Array(n),b=new Float32Array(n);
+  for(let y=0;y<h;y++)for(let x=2;x<w-2;x++){const i=y*w+x;t[i]=(g[i-2]+4*g[i-1]+6*g[i]+4*g[i+1]+g[i+2])/16}
+  for(let y=2;y<h-2;y++)for(let x=0;x<w;x++){const i=y*w+x;b[i]=(t[i-2*w]+4*t[i-w]+6*t[i]+4*t[i+w]+t[i+2*w])/16}
+  // sobel
+  const mag=new Float32Array(n),ang=new Uint8Array(n);
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+    const i=y*w+x;
     const gx=-b[i-w-1]+b[i-w+1]-2*b[i-1]+2*b[i+1]-b[i+w-1]+b[i+w+1];
     const gy=-b[i-w-1]-2*b[i-w]-b[i-w+1]+b[i+w-1]+2*b[i+w]+b[i+w+1];
-    const m=Math.hypot(gx,gy)/4;
-    const a=Math.max(0,Math.min(1,(m-t*0.4)/(t*0.6+1)))*255;
-    const j=i*4;p[j]=c[0];p[j+1]=c[1];p[j+2]=c[2];p[j+3]=a}
-  // clear border
-  for(let x=0;x<w;x++){p[x*4+3]=0;p[((h-1)*w+x)*4+3]=0}
-  for(let y=0;y<h;y++){p[y*w*4+3]=0;p[(y*w+w-1)*4+3]=0}
-  octx.putImageData(d,0,0);
+    mag[i]=Math.hypot(gx,gy)/4;
+    let a=Math.atan2(gy,gx)*57.29578;if(a<0)a+=180;
+    ang[i]=(a<22.5||a>=157.5)?0:a<67.5?1:a<112.5?2:3;
+  }
+  // non-maximum suppression
+  const nms=new Float32Array(n);
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+    const i=y*w+x,m=mag[i];if(m<low)continue;
+    let p,q;
+    switch(ang[i]){case 0:p=mag[i-1];q=mag[i+1];break;case 1:p=mag[i-w-1];q=mag[i+w+1];break;case 2:p=mag[i-w];q=mag[i+w];break;default:p=mag[i-w+1];q=mag[i+w-1]}
+    if(m>p&&m>=q)nms[i]=m;
+  }
+  // hysteresis
+  const e=new Uint8Array(n),stack=[];
+  for(let i=0;i<n;i++)if(nms[i]>=high){e[i]=1;stack.push(i)}
+  while(stack.length){
+    const i=stack.pop();
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      const j=i+dy*w+dx;
+      if(j>=0&&j<n&&!e[j]&&nms[j]>=low){e[j]=1;stack.push(j)}
+    }
+  }
+  return e;
+}
+function dilate(e,w,h){
+  const o=new Uint8Array(e.length);
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+    const i=y*w+x;
+    if(e[i]||e[i-1]||e[i+1]||e[i-w]||e[i+w]||e[i-w-1]||e[i-w+1]||e[i+w-1]||e[i+w+1])o[i]=1;
+  }
+  return o;
+}
+
+// ---------- render ----------
+function cropRect(){
+  const L=+$('cl').value/100,R=+$('cr').value/100,T=+$('ct').value/100,B=+$('cb').value/100;
+  const sx=srcImg.width*L,sy=srcImg.height*T;
+  return{sx,sy,sw:Math.max(10,srcImg.width*(1-L-R)),sh:Math.max(10,srcImg.height*(1-T-B))};
+}
+function render(){
+  if(!srcImg)return;
+  const c=cropRect(),maxD=720,k=Math.min(1,maxD/Math.max(c.sw,c.sh));
+  const w=Math.max(20,Math.round(c.sw*k)),h=Math.max(20,Math.round(c.sh*k));
+  ov.width=w;ov.height=h;
+  const fit=Math.min(innerWidth*.85/w,innerHeight*.6/h);
+  ov.style.width=w*fit+'px';ov.style.height=h*fit+'px';
+  const col=cols[colIdx];
+  const draw=()=>{octx.save();if(flipped){octx.translate(w,0);octx.scale(-1,1)}octx.drawImage(srcImg,c.sx,c.sy,c.sw,c.sh,0,0,w,h);octx.restore()};
+  if(mode==='img'){octx.clearRect(0,0,w,h);draw()}
+  else{
+    octx.fillStyle='#fff';octx.fillRect(0,0,w,h);draw();
+    const d=octx.getImageData(0,0,w,h),p=d.data,gray=new Float32Array(w*h);
+    for(let i=0;i<w*h;i++)gray[i]=0.299*p[i*4]+0.587*p[i*4+1]+0.114*p[i*4+2];
+    const v=+$('th').value,high=Math.max(6,70-v*0.62),low=high*0.4;
+    let e=canny(gray,w,h,high,low);
+    for(let i=1;i<+$('thick').value;i++)e=dilate(e,w,h);
+    for(let i=0;i<w*h;i++){const j=i*4;p[j]=col[0];p[j+1]=col[1];p[j+2]=col[2];p[j+3]=e[i]?255:0}
+    octx.putImageData(d,0,0);
+  }
+  if(gridN){
+    octx.save();octx.strokeStyle=`rgba(${col[0]},${col[1]},${col[2]},.55)`;octx.lineWidth=Math.max(1,w/300);
+    octx.beginPath();
+    for(let i=0;i<=gridN;i++){const x=w*i/gridN,y=h*i/gridN;octx.moveTo(x,0);octx.lineTo(x,h);octx.moveTo(0,y);octx.lineTo(w,y)}
+    octx.stroke();octx.restore();
+  }
+}
+let rt;const later=()=>{clearTimeout(rt);rt=setTimeout(render,120)};
+
+// ---------- load image ----------
+function setImage(img){
+  srcImg=img;st.x=0;st.y=0;st.s=1;st.r=0;apply();
+  ['cl','cr','ct','cb'].forEach(i=>$(i).value=0);
+  render();start.style.display='none';bar.style.display='flex';openCamera();
 }
 function loadFile(f){
   if(!f)return;
   const img=new Image();
-  img.onload=async()=>{
-    srcImg=img;st.x=0;st.y=0;st.s=1;st.r=0;apply();render();
-    start.style.display='none';bar.style.display='flex';
-    await openCamera();
-  };
+  img.onload=()=>setImage(img);
   img.onerror=()=>toast('تعذّر قراءة الصورة');
   img.src=URL.createObjectURL(f);
 }
 $('file').onchange=e=>loadFile(e.target.files[0]);
 $('file2').onchange=e=>loadFile(e.target.files[0]);
 
-// ---- controls ----
-$('op').oninput=e=>ov.style.opacity=e.target.value/100;
+// ---------- favorites (IndexedDB) ----------
+const dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('vszdraw',1);r.onupgradeneeded=()=>r.result.createObjectStore('favs',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+const tx=async(mode,fn)=>{const db=await dbp;return new Promise((res,rej)=>{const q=fn(db.transaction('favs',mode).objectStore('favs'));q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})};
+async function showFavs(){
+  const box=$('favs');box.innerHTML='';
+  let list=[];try{list=await tx('readonly',s=>s.getAll())}catch(e){box.innerHTML='<span id="empty">الحفظ غير متاح</span>';return}
+  if(!list.length){box.innerHTML='<span id="empty">لا توجد صور محفوظة بعد. اضغط ⭐ حفظ لحفظ الصورة الحالية.</span>';return}
+  list.reverse().forEach(f=>{
+    const d=document.createElement('div');d.className='fav';
+    const im=document.createElement('img');im.src=f.data;
+    im.onclick=()=>{const i=new Image();i.onload=()=>{setImage(i);$('pFav').classList.remove('show')};i.src=f.data};
+    const x=document.createElement('b');x.textContent='×';
+    x.onclick=async ev=>{ev.stopPropagation();try{await tx('readwrite',s=>s.delete(f.id))}catch(_){}showFavs()};
+    d.append(im,x);box.append(d);
+  });
+}
+$('save').onclick=async()=>{
+  if(!srcImg)return;
+  try{
+    const k=Math.min(1,1000/Math.max(srcImg.width,srcImg.height)),c=document.createElement('canvas');
+    c.width=Math.round(srcImg.width*k);c.height=Math.round(srcImg.height*k);
+    c.getContext('2d').drawImage(srcImg,0,0,c.width,c.height);
+    await tx('readwrite',s=>s.add({data:c.toDataURL('image/jpeg',.85),t:Date.now()}));
+    toast('تم الحفظ في المفضلة ⭐');
+  }catch(e){toast('تعذّر الحفظ')}
+};
+
+// ---------- panels ----------
+function panel(id,btn){
+  const p=$(id),open=!p.classList.contains('show');
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('show'));
+  document.querySelectorAll('#bFav,#bQ,#bCrop').forEach(x=>x.classList.remove('on'));
+  if(open){p.classList.add('show');btn.classList.add('on')}
+}
+$('bFav').onclick=e=>{panel('pFav',e.currentTarget);showFavs()};
+$('bQ').onclick=e=>panel('pQ',e.currentTarget);
+$('bCrop').onclick=e=>panel('pCrop',e.currentTarget);
+$('startFav').onclick=()=>{start.style.display='none';bar.style.display='flex';panel('pFav',$('bFav'));showFavs()};
+$('hide').onclick=()=>{bar.style.display='none';$('show').style.display='block'};
+$('show').onclick=()=>{bar.style.display='flex';$('show').style.display='none'};
+
+// ---------- controls ----------
 ov.style.opacity=.8;
-let rt;$('th').oninput=()=>{clearTimeout(rt);rt=setTimeout(render,80)};
+$('op').oninput=e=>ov.style.opacity=e.target.value/100;
+$('th').oninput=later;$('thick').oninput=later;
+document.querySelectorAll('.cr,#cl,#ct,#cb').forEach(i=>i.oninput=later);
 $('mode').onclick=()=>{mode=mode==='lines'?'img':'lines';render()};
 $('col').onclick=()=>{colIdx=(colIdx+1)%cols.length;mode='lines';render()};
-$('lock').onclick=e=>{locked=!locked;e.target.textContent=locked?'🔒 مقفل':'🔓 قفل';e.target.classList.toggle('on',locked)};
+$('flip').onclick=e=>{flipped=!flipped;e.currentTarget.classList.toggle('on',flipped);render()};
+$('grid').onclick=e=>{gridN=gridSteps[(gridSteps.indexOf(gridN)+1)%gridSteps.length];e.currentTarget.classList.toggle('on',!!gridN);e.currentTarget.textContent=gridN?`▦ شبكة ${gridN}×${gridN}`:'▦ شبكة';render()};
+$('lock').onclick=e=>{locked=!locked;e.currentTarget.textContent=locked?'🔒 مقفل':'🔓 قفل';e.currentTarget.classList.toggle('on',locked)};
 $('torch').onclick=async e=>{
   if(!track)return;torchOn=!torchOn;
-  try{await track.applyConstraints({advanced:[{torch:torchOn}]});e.target.classList.toggle('on',torchOn)}
+  try{await track.applyConstraints({advanced:[{torch:torchOn}]});e.currentTarget.classList.toggle('on',torchOn)}
   catch(_){toast('الفلاش غير مدعوم');torchOn=false}
 };
 
-// ---- gestures: drag / pinch-zoom / rotate ----
+// ---------- gestures ----------
 const ptrs=new Map();let prev=null;
 function info(){const a=[...ptrs.values()];
   if(a.length===1)return{cx:a[0].x,cy:a[0].y,d:0,ang:0,n:1};
